@@ -17,6 +17,11 @@ function thread(id: string, overrides: Partial<FeedThread> = {}): FeedThread {
     isHidden: false,
     isArchived: false,
     parentThreadId: null,
+    status: "idle",
+    runtimeStatus: "idle",
+    queuedWork: "none",
+    hasPendingInteraction: false,
+    indicator: "none",
     ...overrides,
   };
 }
@@ -30,6 +35,7 @@ const cases: Record<FeedFilterId, string[]> = {
     "unread-sub-with-child",
     "read-sub",
   ],
+  "waiting-parents": ["unread-root", "unread-root-with-child"],
   "unread-parents": ["unread-root", "unread-root-with-child"],
   "all-unread": ["unread-root", "unread-root-with-child", "unread-sub", "unread-sub-with-child"],
   "all-parents": ["unread-root", "read-root", "unread-root-with-child"],
@@ -48,17 +54,18 @@ describe("feed filter predicates", () => {
   ];
   const visible = threads.filter((item) => !item.isHidden && !item.isArchived);
 
-  it("lists the four labels and keeps the default off the first option", () => {
+  it("lists the filters in order with the default first", () => {
     expect(FEED_FILTERS.map((filter) => filter.label)).toEqual([
-      "все",
-      "непрочитанные треды-родители",
+      "ожидающие родители",
+      "непрочитанные родители",
+      "родители",
       "все непрочитанные",
-      "все родители",
+      "все",
     ]);
     expect(FEED_FILTERS.map((filter) => filter.id)).not.toContain("all-with-children");
     expect(isFeedFilterId("all-with-children")).toBe(false);
-    expect(DEFAULT_FEED_FILTER).toBe("unread-parents");
-    expect(DEFAULT_FEED_FILTER).not.toBe(FEED_FILTERS[0].id);
+    expect(DEFAULT_FEED_FILTER).toBe("waiting-parents");
+    expect(DEFAULT_FEED_FILTER).toBe(FEED_FILTERS[0].id);
   });
 
   it.each(FEED_FILTERS.map((filter) => [filter.label, filter.id] as const))(
@@ -70,6 +77,22 @@ describe("feed filter predicates", () => {
       }
     },
   );
+
+  it.each([
+    { hasPendingInteraction: true },
+    { status: "error" },
+    { runtimeStatus: "waiting-for-host" },
+    { queuedWork: "failed" },
+    { indicator: "unread-error" },
+  ] satisfies Partial<FeedThread>[])("includes only affected roots for %o", (state) => {
+    const rows = [
+      thread("root", state),
+      thread("child", { ...state, parentThreadId: "root" }),
+      thread("busy", { status: "active", queuedWork: "waiting" }),
+    ];
+    expect(selectThreadsForFeed(rows, "waiting-parents")).toEqual([rows[0]]);
+    expect(selectThreadsForFeed(rows, "unread-parents")).toEqual([]);
+  });
 
   it("treats a thread as a parent when it is not a subthread", () => {
     const childlessRoot = visible.find((item) => item.id === "unread-root")!;

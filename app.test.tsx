@@ -68,10 +68,10 @@ describe("activity panel", () => {
     expect(view.getAllByRole("heading")).toHaveLength(2);
   });
 
-  it("offers the filters, keeps the default off the first option, and restores the choice", async () => {
+  it("offers the filters, defaults to waiting parents, and restores the choice", async () => {
     const threads = [
       thread("unread-leaf", "2026-10-23T12:00:00", { isUnread: true }),
-      thread("read-leaf", "2026-10-23T11:00:00"),
+      thread("read-leaf", "2026-10-23T11:00:00", { hasPendingInteraction: true }),
       thread("unread-parent", "2026-10-23T10:00:00", { isUnread: true }),
       thread("read-parent", "2026-10-23T09:00:00"),
       thread("unread-child", "2026-10-23T08:00:00", { isUnread: true, parentThreadId: "unread-parent" }),
@@ -84,12 +84,13 @@ describe("activity panel", () => {
     expect(view.getAllByRole("option").map((option) => option.textContent)).toEqual(
       FEED_FILTERS.map((filter) => filter.label),
     );
-    expect(select.options[0]?.textContent).toBe("все");
-    expect(select.value).toBe("unread-parents");
-    expect(select.value).not.toBe(select.options[0]?.value);
+    expect(select.options[0]?.textContent).toBe("ожидающие родители");
+    expect(select.value).toBe("waiting-parents");
+    expect(select.value).toBe(select.options[0]?.value);
     expect(view.getAllByRole("option").map((option) => option.textContent)).not.toContain("все с дочерними");
     expect((await view.findAllByRole("link")).map((link) => link.getAttribute("href"))).toEqual([
       "/projects/project/threads/unread-leaf",
+      "/projects/project/threads/read-leaf",
       "/projects/project/threads/unread-parent",
     ]);
 
